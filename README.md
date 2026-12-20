@@ -34,6 +34,8 @@ Every variable is described in [`data_dictionary.md`](data_dictionary.md).
 | `.claude/skills/cox-survival/SKILL.md` | Claude Code skill that directed the AI workflow (RREAAAPP steps) |
 | `appendix_A_ai_workflow.md` | Appendix A: project environment, context, prompts, workflow diagram |
 | `appendix_B_evaluation.md` | Appendix B: verification strategy, findings, self-assessment, reflection |
+| `verification/verify_analysis.R` | Independent verification script (base R + survival): hand-coded KM, log-rank and Cox likelihood, number traceability, PH re-check, sensitivity analyses |
+| `verification/verification_results.md` | Output of the verification script on the real data (aggregates only) |
 
 ## How to reproduce
 
