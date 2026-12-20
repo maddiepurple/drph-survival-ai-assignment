@@ -22,3 +22,6 @@ analysis_files/
 
 # Local Claude Code settings (may hold personal paths)
 .claude/settings.local.json
+
+# Internal group comparison (not for submission)
+comparison/

@@ -1,0 +1,19 @@
+# Appendix A (sub-appendix): Prompt transcript
+
+*Sanitised record of the user prompts in the AI session (Claude Code, desktop app), in order, each with a short summary of what the AI did. User prompts are quoted as typed, including typos. No data rows, personal details, passwords or tokens are included. Answers given through the AI's multiple-choice question dialogs are summarised.*
+
+| # | Stage | User prompt (verbatim) | What the AI did | Human check / decision |
+|---|---|---|---|---|
+| 1 | Skill design | "create skills for my assignment- to run cox proportionate hazard regression using data breast cancer..read the documents i provide and create suitable skills following the example i gave for linear regression- follow the RREAAPP format but tailor according to survival analysis, do not execute yet, ask me questions until you understand, i want simple easy set of skills, avoid complicated too lengthy, ensure the assumptions following the lecture notes i provide, only use given references…" | Read the lecture notes and brief. Asked four rounds of multiple-choice questions | Chose: a single skill; KM included; "Unknown" kept as a category; Quarto output; p < 0.20 screening; 1–2 interactions; report (not fix) PH violations; time origin = diagnosis |
+| 2 | Skill review | "I'll review first" | Waited | Group reviewed the draft skill |
+| 3 | Assumptions | "check this assumptions" (pasted an assumption list from an outside source) | Compared the list with the lecture notes and flagged items not in the allowed sources | Kept only assumptions supported by the course materials |
+| 4 | Assumptions | "https://drkamarul.github.io/Survival-Analysis-2026/ read the material- give the best assumptions derived from this materials and prev ones" | Read the 2026 notes and proposed an updated assumption table | Approved |
+| 5 | Skill update | "Update assumptions + 2026" | Updated the skill: martingale + fractional polynomials for linearity; `cox.zph` with 4 transforms; Grønnesby–Borgan; Cox–Snell | — |
+| 6–13 | Analysis | "Start step 1" … "Start step 8" (with "Install and start step 2") | Ran each RREAAAPP step, showed the key output and paused | Checked each step. Decided: missing values become "Unknown"; keep all influential patients; correct the false "curves do not cross" sentence |
+| 14–16 | Publish | "Logged in, push it", "Done, push it", "arleady logged in as maddiepurple" | Checked files for real data and secrets, then created the public repository and pushed | Confirmed each push |
+| 17 | Appendices | "Draft the appendices" | Drafted Appendices A and B | Group to review and edit |
+| 18 | Evaluation | "create rigorous evaluation method to verify the analysis…" | Wrote an independent verification script and an evaluation method | — |
+| 19 | Simplify | "ignore the fixes first...i only want simple evaluation method such as re run the R codes, checking variables and analysis manually, checking the interpretation eg p value for significant results" | Rewrote Appendix B around three simple checks | Approved |
+| 20 | Rubric | "keep the original instruction by the lecturer- do not leave out the rubrics" | Added the brief's instructions and the full Section 7 rubric to Appendix B | Approved |
+| 21 | Peer comparison | "i have another work by my team member- compare her outputs with mine…" and "compare with yaz work now..make 3 comparison" | Compared the three group members' repositories against the rubric and re-ran their models on the real data | Group discussed strengths |
+| 22 | Improve | "now improve ours using amalina's output...but i want the skills to be easy and has human in the loop- not too complicated" | Simplified the skill (a human check at the end of every step). Added the confirmed data findings, wording fixes and group names to the report. Added Check 4 (peer comparison) to Appendix B | Group to review before submission |

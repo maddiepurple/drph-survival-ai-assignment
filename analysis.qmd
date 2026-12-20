@@ -1,6 +1,10 @@
 ---
 title: "Survival of Women with Breast Cancer: Kaplan–Meier and Cox Proportional Hazards Analysis"
-author: "[Group members]"
+author:
+  - "Dr. Aidil Hasibuan bin Abd Rahman (24203204)"
+  - "Dr. Amalina binti Anuar (24203205)"
+  - "Dr. Yazreen Najihah binti Mohd Nor (24203206)"
+  - "Dr. Madiihah binti Mohamad Nasriff (24203199)"
 date: today
 format:
   html:
@@ -55,7 +59,7 @@ Analyses assume non-informative censoring: patients censored at any time have th
 
 # Analysis
 
-**Data.** We used a de-identified dataset of 1,207 breast cancer patients. Missing values for tumour size category (n = 86), histologic grade (287), ER (338) and PR (356) were kept as an "Unknown" category, so no patient was excluded. We checked the data for impossible values, duplicate records and internal consistency (size category against measured size, nodal status against node count) and found no problems.
+**Data.** We used a de-identified dataset of 1,207 breast cancer patients. Missing values for tumour size category (n = 86), histologic grade (287), ER (338) and PR (356) were kept as an "Unknown" category, so no patient was excluded. We checked the data for impossible values, duplicate records and internal consistency (size category against measured size, nodal status against node count) and found no problems. All 72 deaths had IDs 1101–1250, suggesting the file was sorted before de-identification; ID was not used in any analysis.
 
 **Kaplan–Meier.** Overall and group-specific survival were estimated with the Kaplan–Meier method, reporting 1-, 3- and 5-year survival and median survival (95% CI). Groups were compared with the log-rank test. The Peto–Peto test was also run; because the two tests agreed, only the log-rank result is reported.
 
@@ -272,21 +276,21 @@ Median survival could not be estimated, because fewer than half of the patients 
 
 **Other covariates.** Age, grade, ER and PR were associated with survival in the crude analyses, but not after adjustment. With only 72 deaths, modest effects cannot be ruled out.
 
-**Public health meaning.** Tumour size and nodal spread, both markers of how advanced the cancer is at diagnosis, were the strongest prognostic factors in this cohort. This supports programmes that find breast cancer earlier, while tumours are small and node-negative, such as awareness and screening programmes.
+**Public health meaning.** Tumour size and nodal spread, both markers of how advanced the cancer is at diagnosis, were the strongest prognostic factors in this cohort. They identify a higher-risk group who may need closer follow-up. These data describe prognosis only; they cannot show that earlier detection improves survival.
 
 **Limitations.**
 
 - The small number of deaths limits power and precision.
 - 24–29% of patients had unknown grade, ER or PR, and these values may not be missing at random.
-- The reasons for censoring were not recorded, so non-informative censoring cannot be verified.
+- The reasons for censoring were not recorded, and patients with unknown ER status were followed longer (median 52 against 43 months), possibly reflecting an earlier diagnosis period. Non-informative censoring therefore cannot be verified.
 - Treatment, stage and comorbidity were not available, so residual confounding is likely.
 - The source and period of the cohort are not described in the dataset, which limits generalisability.
 
 # Summary
 
-In this cohort of 1,207 breast cancer patients, five-year survival was 91.8%, and median survival was not reached. Larger tumour size and lymph node involvement at diagnosis independently increased the hazard of death: the adjusted HR was 3.3 for 2–5 cm against ≤ 2 cm, and 2.2 for node-positive patients. The model met the proportional hazards assumption and fitted acceptably. These findings support earlier detection, while tumours are small and node-negative, as a public health priority.
+In this cohort of 1,207 breast cancer patients, five-year survival was 91.8%, and median survival was not reached. Larger tumour size and lymph node involvement at diagnosis were independently associated with a higher hazard of death: the adjusted HR was 3.3 for 2–5 cm against ≤ 2 cm, and 2.2 for node-positive patients. The model met the proportional hazards assumption and fitted acceptably. These findings identify patients with larger or node-positive tumours as a higher-risk group for closer follow-up.
 
-**Word count (main text, excluding tables, figures, captions and code):** 945 words.
+**Word count (main text, excluding tables, figures, captions and code):** 991 words.
 
 # Supplementary analysis
 
@@ -336,6 +340,9 @@ tibble(
         sum(bc$ln_yesno == "No" & bc$lnpos > 0),
         sum(!is.na(size_cat) & size_cat != as.character(bc$pathscat)))
 )
+
+# Pattern of IDs among deaths (a block of IDs suggests the file was sorted)
+range(bc$id[bc$status == 1])
 ```
 
 ### Follow-up and events
@@ -650,9 +657,14 @@ map(c("pathscat", "ln_yesno"), \(v) {
     mutate(variable = v, .before = 1)
 }) |>
   list_rbind()
+
+# Follow-up (reverse KM) for patients with known vs unknown ER status
+er_known <- if_else(bc$er == "Unknown", "ER unknown", "ER known")
+survfit(Surv(time, status == 0) ~ er_known, data = bc)
+survdiff(Surv(time, status == 0) ~ er_known, data = bc)
 ```
 
-Censoring is lower, and follow-up shorter, in the groups with more deaths (larger tumours, node-positive). This is expected, because deaths end follow-up early. Nothing in the data shows that patients left follow-up because they were deteriorating. However, the reasons for censoring are not recorded, so the assumption rests on the study design and is listed as a limitation.
+Censoring is lower, and follow-up shorter, in the groups with more deaths (larger tumours, node-positive). This is expected, because deaths end follow-up early. Nothing in the data shows that patients left follow-up because they were deteriorating. However, the reasons for censoring are not recorded, so the assumption rests on the study design and is listed as a limitation. Patients with unknown ER status were followed longer than those with known status (median follow-up 52 against 43 months), which may mean they were diagnosed in an earlier period, before receptor testing was routine.
 
 ### 3. Linearity of the log hazard for age
 

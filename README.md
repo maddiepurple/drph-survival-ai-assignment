@@ -6,10 +6,10 @@ DrPH group assignment: Kaplan–Meier and Cox proportional hazards modelling, wi
 
 | Name | Matric number |
 |---|---|
-| [Name] | [Matric no.] |
-| [Name] | [Matric no.] |
-| [Name] | [Matric no.] |
-| [Name] | [Matric no.] |
+| Dr. Aidil Hasibuan bin Abd Rahman | 24203204 |
+| Dr. Amalina binti Anuar | 24203205 |
+| Dr. Yazreen Najihah binti Mohd Nor | 24203206 |
+| Dr. Madiihah binti Mohamad Nasriff | 24203199 |
 
 ## Dataset
 
@@ -33,6 +33,7 @@ Every variable is described in [`data_dictionary.md`](data_dictionary.md).
 | `R/make_synthetic_data.R` | Script that generates the synthetic data |
 | `.claude/skills/cox-survival/SKILL.md` | Claude Code skill that directed the AI workflow (RREAAAPP steps) |
 | `appendix_A_ai_workflow.md` | Appendix A: project environment, context, prompts, workflow diagram |
+| `appendix_A_prompt_transcripts.md` | Appendix A sub-appendix: sanitised prompt transcript |
 | `appendix_B_evaluation.md` | Appendix B: verification strategy, findings, self-assessment, reflection |
 | `verification/verify_analysis.R` | Independent verification script (base R + survival): hand-coded KM, log-rank and Cox likelihood, number traceability, PH re-check, sensitivity analyses |
 | `verification/verification_results.md` | Output of the verification script on the real data (aggregates only) |

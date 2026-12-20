@@ -13,7 +13,7 @@
 
 ## 1. Verification strategy
 
-We used three simple checks. Each was applied to the AI's code, numbers and interpretation.
+We used four simple checks. The first three were applied to the AI's code, numbers and interpretation; the fourth compared our work with a group member's independent analysis.
 
 ### Check 1: Re-run the R code
 
@@ -67,6 +67,22 @@ For every result we checked that:
 | Goodness of fit | Grønnesby–Borgan | 0.38 | — | Not significant, so no lack of fit | ✔ |
 | Median survival | Not reached | — | — | Reported as "not reached"; 5-year survival used instead | ✔ |
 
+### Check 4: Compare with a group member's independent analysis
+
+One group member (Amalina) analysed the same data separately, outside this AI session, with a different AI tool (Antigravity) and different modelling choices: continuous log tumour size and log node count, and a combined ER/PR variable. We re-ran her model on the real data and compared the two analyses.
+
+| Result | Our analysis | Independent analysis | Agree? |
+|---|---|---|---|
+| Patients / deaths | 1,207 / 72 | 1,207 / 72 | ✔ |
+| 5-year survival | 91.8% (89.8–94.0) | 91.85% (89.78–93.96) | ✔ |
+| Median follow-up (reverse KM) | 45.9 months | 45.9 months | ✔ |
+| Tumour size | Significant: HR 3.32 for 2–5 cm | Significant: HR 3.36 per unit of log size | ✔ same direction |
+| Lymph nodes | Significant: HR 2.25 node-positive | Significant: HR 1.53 per unit of log(nodes + 1) | ✔ same direction |
+| Age, grade, ER/PR after adjustment | Not significant | Not significant | ✔ |
+| PH assumption (global test) | Met (p = 0.57) | Met (p = 0.58) | ✔ |
+
+Two different analysts, AI tools and model forms reached the same conclusions. The comparison also found things our first draft had missed (findings 9–11).
+
 ## 2. Findings
 
 | # | Problem found | How we found it | How we fixed it |
@@ -78,7 +94,10 @@ For every result we checked that:
 | 5 | The "≤ 2 cm" label disappeared from the tables in the HTML output | Check 1: reading the rendered report | Label changed to "≤" |
 | 6 | The Grønnesby–Borgan code from the course notes (10 groups) could not run, because the model's risk score has only 8 values | Check 1: re-run | Adapted to 5 groups; explained in the report |
 | 7 | Removing the 9 influential patients made two coefficients infinite | Check 2: refit | Removal rejected and all patients kept, as the course notes advise |
-| 8 | The Summary uses the word "increased" for an association from an observational study | Check 3: wording | Noted; the group to decide on the wording ("associated with") |
+| 8 | The Summary used the word "increased" for an association from an observational study | Check 3: wording | Changed to "were independently associated with a higher hazard of death" |
+| 9 | The report said the results "support" screening and earlier detection, but a prognostic factor cannot show that earlier detection improves survival (lead-time bias) | Check 3 and Check 4 (the same claim appeared in the independent analysis) | Reworded: the factors identify a higher-risk group for closer follow-up; the data describe prognosis only |
+| 10 | All 72 deaths have IDs 1101–1250, so the file was probably sorted before de-identification | Check 4: found in the independent analysis, then confirmed on our data | Added to the data checks and the report; ID is not used in any analysis |
+| 11 | Patients with unknown ER status were followed longer (median 52 vs 43 months, p < 0.001), which may reflect an earlier diagnosis period | Check 4: found in the independent analysis, then confirmed on our data | Added to the censoring assumption and the limitations |
 
 ## 3. Self-assessment against the rubric
 
@@ -89,17 +108,17 @@ For every result we checked that:
 | **Analytic report (60)** | Objectives: clear, answerable, outcome/time/censoring defined | 5 | 5 | Public health question, general and specific objectives, and a table defining the event (death), time origin (diagnosis) and right censoring |
 | | Analysis: appropriate KM, log-rank, Cox model building, PH assumption checked and handled | 15 | 14 | KM and log-rank for all covariates; purposeful selection with LR tests and an interaction test; PH checked with log-minus-log plots and Schoenfeld tests (4 time transforms), plus linearity of age, influence and goodness of fit |
 | | Results: correct, complete, well-presented tables and figures | 15 | 14 | Descriptive table, KM curves with number at risk, 5-year survival (95% CI), log-rank results, crude and adjusted HR table, PH table. All 27 quoted numbers verified. Median not reached, so no median (95% CI) |
-| | Interpretation: accurate HR/survival interpretation, public health meaning, limitations | 15 | 13 | HRs, p-values and CIs interpreted correctly (Check 3); public health meaning and five limitations given. One causal word ("increased") to revise |
-| | Summary: concise and consistent with results | 5 | 4 | Short and consistent with the results, apart from the wording above |
-| | Writing quality and adherence to the 1,000-word limit | 5 | 4 | 945 words (stated in the report); dense in places |
+| | Interpretation: accurate HR/survival interpretation, public health meaning, limitations | 15 | 14 | HRs, p-values and CIs interpreted correctly (Check 3); association wording used; public health meaning limited to what prognostic data can show; five limitations, including follow-up differences by ER status |
+| | Summary: concise and consistent with results | 5 | 5 | Short, consistent with the results, and uses association wording |
+| | Writing quality and adherence to the 1,000-word limit | 5 | 4 | 991 words (stated in the report): within the limit but close to it, and dense in places |
 | **Appendix A: AI workflow (20)** | Project environment and context clearly described; data protection addressed | 5 | 5 | AI tool and model, interface, R/Quarto setup, packages and file layout described; context given to the AI listed; real data kept local and excluded from GitHub, synthetic data provided |
-| | Prompts: purposeful, well-structured, iteration shown | 5 | 4 | Prompting strategy and 5 key prompts shown, with iteration (skill revised after checking the course notes). Full transcript still to be added |
+| | Prompts: purposeful, well-structured, iteration shown | 5 | 5 | Prompting strategy, 5 key prompts and a sanitised prompt transcript (sub-appendix), showing iteration: the skill was revised after the course notes and again after the peer comparison |
 | | Workflow architecture: coherent design, diagram, justified use of agents/skills/tools | 10 | 9 | Workflow diagram, and the single RREAAAPP skill with a human check after each step is justified; subagent and tool use explained |
-| **Appendix B: Evaluation (15)** | Rigour and originality of verification strategy; errors found and fixed; honest self-assessment and reflection | 15 | 13 | Code re-run, variables and selected results checked by hand, and every p-value and its interpretation checked; 8 real problems found and fixed or noted; honest scores and reflection |
-| **Reproducibility (5)** | README with all member names; data dictionary; synthetic data; code renders without error | 5 | 4 | Data dictionary, synthetic data and error-free render all present. README member names still placeholders |
-| **Total** | | **100** | **89** | |
+| **Appendix B: Evaluation (15)** | Rigour and originality of verification strategy; errors found and fixed; honest self-assessment and reflection | 15 | 14 | Code re-run, variables and selected results checked by hand, every p-value and its interpretation checked, and a comparison with a group member's independent analysis done outside this AI session; 11 real problems found and fixed |
+| **Reproducibility (5)** | README with all member names; data dictionary; synthetic data; code renders without error | 5 | 5 | All four member names and matric numbers, data dictionary, synthetic data and an error-free render |
+| **Total** | | **100** | **94** | |
 
-**Overall level (performance descriptors, Section 7.0.1):** *Excellent (80–100%):* "Correct and complete analysis; assumptions rigorously checked; insightful interpretation; transparent, well-designed AI workflow; evaluation strategy is systematic and catches real issues." Our provisional score of 89 falls in this band.
+**Overall level (performance descriptors, Section 7.0.1):** *Excellent (80–100%):* "Correct and complete analysis; assumptions rigorously checked; insightful interpretation; transparent, well-designed AI workflow; evaluation strategy is systematic and catches real issues." Our provisional score of 94 falls in this band.
 
 ## 4. Reflection
 
@@ -109,4 +128,5 @@ For every result we checked that:
   - rejecting the removal of influential patients;
   - comparing the AI's text with the actual figures, where it made one false statement;
   - choosing careful wording for the interpretation.
-- **What we would do differently:** have one group member re-run the final model in another program (e.g. SPSS) to confirm the results, and check the interpretation wording before writing the summary.
+- **What the peer comparison taught us:** a second analyst with a different AI tool caught two data patterns we had missed and showed that both AI tools made the same over-claim about early detection. Independent human comparison was more useful than asking the AI to check itself.
+- **What we would do differently:** compare analyses between group members earlier, before writing the interpretation, and keep the skill simple with a human check after every step (as in the revised skill).

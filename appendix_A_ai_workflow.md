@@ -58,7 +58,9 @@ We used **plan first, then gated execution**:
 > 4. "Update assumptions + 2026"
 > 5. "Start step 4" (one of eight step prompts)
 
-The full transcript is in the sub-appendix (to be added after removing personal details).
+The sanitised prompt transcript is in the sub-appendix (`appendix_A_prompt_transcripts.md`).
+
+4. **Simplify after peer comparison.** After comparing our work with two group members' versions, we asked for the skill to be *"easy and has human in the loop- not too complicated"*. The revised skill is shorter, and every step now ends with a written **Human check** (for example, "do the counts after recoding match the raw counts?") before the AI may continue.
 
 ## 4. Workflow architecture
 
@@ -78,7 +80,7 @@ flowchart TD
     S3 --> S4[4 Analyze<br/>purposeful selection, interaction]
     S4 --> S5[5 Assumptions<br/>censoring, mfp, cox.zph]
     S5 --> S6[6 Assessment<br/>influence, GOF, Cox-Snell]
-    S6 --> S7[7 Presentation<br/>5-section report, 945 words]
+    S6 --> S7[7 Presentation<br/>5-section report, 991 words]
     S7 --> S8[8 Publish<br/>synthetic data, README, GitHub]
     D[(Real .sav<br/>local only)] -.read by R.-> S2
     S1 & S2 & S3 & S4 & S5 & S6 & S7 --> Q{Human review<br/>after each step}
