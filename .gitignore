@@ -1,0 +1,24 @@
+# Real data: never commit
+*.sav
+!data/synthetic_breast_cancer.sav
+*.dta
+*.csv
+*.xlsx
+
+# Course materials (lecturer's notes and assignment brief): cited, not redistributed
+04_survival_analysis.pdf
+05_survival_analysis_practicals.*
+06_survival_analysis_practicals.pdf
+drph_survival_ai_assignment.pdf
+
+# R / Quarto by-products
+.Rhistory
+.RData
+.Rproj.user/
+Rplots.pdf
+analysis_files/
+/.quarto/
+*_cache/
+
+# Local Claude Code settings (may hold personal paths)
+.claude/settings.local.json

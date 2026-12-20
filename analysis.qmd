@@ -1,0 +1,871 @@
+---
+title: "Survival of Women with Breast Cancer: Kaplan–Meier and Cox Proportional Hazards Analysis"
+author: "[Group members]"
+date: today
+format:
+  html:
+    toc: true
+    number-sections: true
+    code-fold: true
+    embed-resources: true
+execute:
+  warning: false
+  message: false
+---
+
+```{r}
+#| label: setup
+library(haven)
+library(tidyverse)
+library(here)
+library(gtsummary)
+library(survival)
+library(ggsurvfit)
+library(broom)
+library(mfp)
+```
+
+# Objectives
+
+## Public health question
+
+Which clinical and pathological characteristics at diagnosis are associated with survival among women with breast cancer?
+
+## General objective
+
+To estimate survival and identify prognostic factors associated with time to death among breast cancer patients.
+
+## Specific objectives
+
+1. To estimate overall survival probabilities and median survival time using the Kaplan–Meier method.
+2. To compare survival between groups of tumour size category, lymph node involvement, histologic grade, oestrogen receptor (ER) status and progesterone receptor (PR) status using the log-rank test.
+3. To determine the factors associated with time to death (age, tumour size category, lymph node involvement, histologic grade, ER and PR status) using multivariable Cox proportional hazards regression, reported as adjusted hazard ratios (HR) with 95% confidence intervals.
+
+## Outcome, time origin and censoring
+
+| Element | Definition |
+|---|---|
+| Event (outcome) | Death (`status` = 1) |
+| Time origin (t = 0) | Date of breast cancer diagnosis |
+| Survival time | Months from diagnosis to death or last follow-up (`time`) |
+| Censoring | Right censoring (`status` = 0): alive at the end of the study, lost to follow-up, or withdrawn. Only the lower bound of their survival time is known. |
+| Covariates | `age` (years), `pathscat` (pathological tumour size category), `ln_yesno` (axillary lymph node involvement), `histgrad` (histologic grade), `er` (ER status), `pr` (PR status) |
+
+Analyses assume non-informative censoring: patients censored at any time have the same risk of death as those still under follow-up.
+
+# Analysis
+
+**Data.** We used a de-identified dataset of 1,207 breast cancer patients. Missing values for tumour size category (n = 86), histologic grade (287), ER (338) and PR (356) were kept as an "Unknown" category, so no patient was excluded. We checked the data for impossible values, duplicate records and internal consistency (size category against measured size, nodal status against node count) and found no problems.
+
+**Kaplan–Meier.** Overall and group-specific survival were estimated with the Kaplan–Meier method, reporting 1-, 3- and 5-year survival and median survival (95% CI). Groups were compared with the log-rank test. The Peto–Peto test was also run; because the two tests agreed, only the log-rank result is reported.
+
+**Cox model.** Covariates were chosen by purposeful selection:
+
+- univariable screening (p < 0.20);
+- backward removal by likelihood ratio (LR) test, treating a ≥ 20% change in a remaining coefficient as a sign of confounding;
+- re-entry of the excluded covariates;
+- an LR test of the plausible interaction (tumour size × nodal status).
+
+Ties were handled with the Efron method.
+
+**Assumptions and diagnostics.**
+
+- Linearity of age: martingale residuals and fractional polynomials.
+- Proportional hazards: log-minus-log plots and scaled Schoenfeld residuals under four time transformations.
+- Influence: dfbetas, with a cut-off of mean + 3 SD, and a refit without the flagged patients.
+- Goodness of fit: the Grønnesby–Borgan test and Cox–Snell residuals.
+- Discrimination: concordance.
+
+All analyses used R (`survival`, `ggsurvfit`, `gtsummary`, `broom`, `mfp`). The full working is in the Supplementary analysis section.
+
+```{r}
+#| label: read-data
+# The real data are not in the public repository. If the real file is absent
+# (or USE_SYNTHETIC=1 is set), the synthetic dataset in data/ is used instead.
+real_file      <- here("Breast cancer survival_AAA.sav")
+synthetic_file <- here("data", "synthetic_breast_cancer.sav")
+use_synthetic  <- !file.exists(real_file) || Sys.getenv("USE_SYNTHETIC") == "1"
+data_file      <- if (use_synthetic) synthetic_file else real_file
+
+bc_raw <- read_sav(data_file)
+
+bc <- bc_raw |>
+  rename_with(tolower) |>
+  mutate(
+    across(c(histgrad, er, pr, status, pathscat, ln_yesno), zap_labels),
+    status   = as.numeric(status),                       # 1 = died, 0 = censored
+    pathscat = factor(pathscat, levels = 1:3,
+                      labels = c("≤ 2 cm", "2-5 cm", "> 5 cm")),
+    ln_yesno = factor(ln_yesno, levels = 0:1, labels = c("No", "Yes")),
+    histgrad = factor(histgrad, levels = 1:3,
+                      labels = c("Grade 1", "Grade 2", "Grade 3")),
+    er       = factor(er, levels = 0:1, labels = c("Negative", "Positive")),
+    pr       = factor(pr, levels = 0:1, labels = c("Negative", "Positive")),
+    across(c(pathscat, histgrad, er, pr),
+           \(x) fct_na_value_to_level(x, level = "Unknown"))
+  ) |>
+  select(id, time, status, age, pathscat, ln_yesno, histgrad, er, pr,
+         pathsize, lnpos)
+```
+
+```{r}
+#| label: synthetic-notice
+#| echo: false
+#| results: asis
+if (use_synthetic) {
+  cat("::: {.callout-warning}\n**This version was run on SYNTHETIC data.** The tables",
+      "and figures do not match the numbers quoted in the text, which come from",
+      "the real dataset (not public).\n:::\n")
+}
+```
+
+```{r}
+#| label: main-objects
+#| include: false
+var_labels <- c(age = "Age (per year)", pathscat = "Tumour size",
+                ln_yesno = "Lymph node involvement", histgrad = "Histologic grade",
+                er = "ER status", pr = "PR status")
+km_vars  <- var_labels[-1]
+cox_vars <- names(var_labels)
+
+# Final model chosen by purposeful selection (see Supplementary analysis)
+m_final <- coxph(Surv(time, status) ~ pathscat + ln_yesno, data = bc)
+
+fmt_p  <- \(p) ifelse(is.na(p), "", ifelse(p < 0.001, "<0.001", sprintf("%.3f", p)))
+fmt_ci <- \(est, lo, hi) sprintf("%.2f (%.2f–%.2f)", est, lo, hi)
+```
+
+# Results
+
+Of the 1,207 patients (median age 56 years), 72 (6.0%) died during 56,676 person-months of follow-up. Median follow-up was 45.9 months by reverse Kaplan–Meier (@tbl-main-descriptive). Most tumours were ≤ 2 cm (68%), and 23% of patients were node-positive.
+
+Survival was high: 99.7% at 1 year, 96.6% at 3 years and 91.8% at 5 years. Median survival was not reached, either overall or in any group (@fig-main-km, @tbl-main-km). Five-year survival was 95.5% for tumours ≤ 2 cm against 81.3% for 2–5 cm, and 94.2% for node-negative against 84.0% for node-positive patients. Survival differed by log-rank test for all five covariates.
+
+All six covariates passed univariable screening. Age, grade, ER and PR were removed (LR p 0.08–0.76) without confounding the effects that remained, and the size × node interaction was not significant (LR p = 0.49). In the final model (@tbl-main-cox), a higher hazard of death was associated with:
+
+- tumour size 2–5 cm (adjusted HR 3.32; 95% CI 2.03–5.44);
+- tumour size > 5 cm (HR 4.64; 1.08–19.81);
+- lymph node involvement (HR 2.25; 1.40–3.62).
+
+The proportional hazards assumption held (@tbl-main-zph; global p 0.53–0.78 across four time transformations). Nine influential patients were documented and kept. Fit was acceptable (Grønnesby–Borgan p = 0.38), and discrimination was moderate (concordance 0.695).
+
+```{r}
+#| label: tbl-main-descriptive
+#| tbl-cap: "Patient characteristics by vital status at last follow-up."
+bc |>
+  mutate(status = factor(status, levels = 0:1, labels = c("Censored", "Died"))) |>
+  select(status, age, pathscat, ln_yesno, histgrad, er, pr) |>
+  tbl_summary(by = status,
+              label = list(age ~ "Age (years)", pathscat ~ "Tumour size",
+                           ln_yesno ~ "Lymph node involvement",
+                           histgrad ~ "Histologic grade", er ~ "ER status",
+                           pr ~ "PR status")) |>
+  add_overall()
+```
+
+```{r}
+#| label: fig-main-km
+#| fig-cap: "Kaplan–Meier survival estimates with number at risk: (A) all patients with 95% CI, (B) by tumour size, (C) by lymph node involvement. p-values are from the log-rank test."
+#| fig-subcap:
+#|   - "All patients"
+#|   - "By tumour size"
+#|   - "By lymph node involvement"
+#| layout-nrow: 3
+#| fig-height: 4.5
+survfit2(Surv(time, status) ~ 1, data = bc) |>
+  ggsurvfit() + add_confidence_interval() + add_risktable() +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(title = "A. All patients", x = "Months since diagnosis",
+       y = "Survival probability")
+
+for (v in c("pathscat", "ln_yesno")) {
+  p <- survfit2(as.formula(paste("Surv(time, status) ~", v)), data = bc) |>
+    ggsurvfit() + add_risktable(risktable_stats = "n.risk") +
+    add_pvalue(location = "annotation", caption = "Log-rank {p.value}") +
+    scale_y_continuous(limits = c(0, 1)) +
+    labs(title = paste(ifelse(v == "pathscat", "B.", "C."), km_vars[[v]]),
+         x = "Months since diagnosis", y = "Survival probability")
+  print(p)
+}
+```
+
+```{r}
+#| label: tbl-main-km
+#| tbl-cap: "Five-year survival, median survival and log-rank tests."
+km_summary <- function(v) {
+  f   <- if (v == "overall") Surv(time, status) ~ 1 else
+           as.formula(paste("Surv(time, status) ~", v))
+  fit <- survfit(f, data = bc)
+  s60 <- summary(fit, times = 60, extend = TRUE)
+  tb  <- summary(fit)$table
+  if (is.null(dim(tb))) tb <- t(tb)
+  grp <- if (v == "overall") "All patients" else sub(".*=", "", rownames(tb))
+  p   <- if (v == "overall") NA else {
+    lr <- survdiff(f, data = bc)
+    pchisq(lr$chisq, length(lr$n) - 1, lower.tail = FALSE)
+  }
+  tibble(Variable = c(if (v == "overall") "Overall" else km_vars[[v]],
+                      rep("", length(grp) - 1)),
+         Group = grp, N = tb[, "records"], Deaths = tb[, "events"],
+         `5-year survival, % (95% CI)` =
+           sprintf("%.1f (%.1f–%.1f)", 100 * s60$surv, 100 * s60$lower,
+                   100 * s60$upper),
+         `Median (months)` = ifelse(is.na(tb[, "median"]), "Not reached",
+                                    sprintf("%.1f", tb[, "median"])),
+         `Log-rank p` = c(fmt_p(p), rep("", length(grp) - 1)))
+}
+
+c("overall", names(km_vars)) |>
+  map(km_summary) |>
+  list_rbind() |>
+  knitr::kable()
+```
+
+```{r}
+#| label: tbl-main-cox
+#| tbl-cap: "Univariable (crude) and multivariable (adjusted) Cox proportional hazards regression for time to death."
+crude <- cox_vars |>
+  map(\(v) coxph(as.formula(paste("Surv(time, status) ~", v)), data = bc) |>
+        tidy(conf.int = TRUE) |>
+        mutate(variable = v)) |>
+  list_rbind()
+
+adjusted <- tidy(m_final, conf.int = TRUE)
+
+crude |>
+  left_join(adjusted, by = "term", suffix = c("_c", "_a")) |>
+  transmute(
+    Variable = var_labels[variable],
+    Level    = ifelse(variable == "age", "", str_remove(term, variable)),
+    `Crude HR (95% CI)` = fmt_ci(exp(estimate_c), exp(conf.low_c), exp(conf.high_c)),
+    `p (crude)` = fmt_p(p.value_c),
+    `Adjusted b (SE)` = ifelse(is.na(estimate_a), "—",
+                               sprintf("%.3f (%.3f)", estimate_a, std.error_a)),
+    `Adjusted HR (95% CI)` = ifelse(is.na(estimate_a), "—",
+                                    fmt_ci(exp(estimate_a), exp(conf.low_a),
+                                           exp(conf.high_a))),
+    `p (adjusted)` = ifelse(is.na(estimate_a), "—", fmt_p(p.value_a))
+  ) |>
+  mutate(Variable = ifelse(duplicated(Variable), "", Variable)) |>
+  knitr::kable()
+```
+
+*Reference categories: tumour size ≤ 2 cm, no lymph node involvement, grade 1, ER negative, PR negative. b = log hazard. "—" = not in the final model (removed during purposeful selection). Final model: n = 1,207, 72 deaths; LR test χ² = 37.2, 4 df, p < 0.001; concordance 0.695.*
+
+```{r}
+#| label: tbl-main-zph
+#| tbl-cap: "Test of the proportional hazards assumption for the final model (scaled Schoenfeld residuals, Kaplan–Meier time transform)."
+z <- cox.zph(m_final, transform = "km")$table
+tibble(Term = c(var_labels[c("pathscat", "ln_yesno")], "Global"),
+       `Chi-square` = round(z[, "chisq"], 2), df = z[, "df"],
+       p = fmt_p(z[, "p"])) |>
+  knitr::kable()
+```
+
+# Interpretation
+
+Median survival could not be estimated, because fewer than half of the patients died during follow-up. Survival at fixed times is therefore the more useful summary: about 92 of every 100 patients were alive five years after diagnosis.
+
+**Tumour size.** After adjusting for nodal status, patients with a 2–5 cm tumour had about 3.3 times the hazard (instantaneous risk) of death of patients with a tumour ≤ 2 cm, at any point during follow-up. The estimate for tumours > 5 cm points the same way but is imprecise (2 deaths among 12 patients); it is compatible with anything from a slight to a twenty-fold increase.
+
+**Lymph nodes.** After adjusting for tumour size, node-positive patients had 2.2 times the hazard of death of node-negative patients.
+
+**Other covariates.** Age, grade, ER and PR were associated with survival in the crude analyses, but not after adjustment. With only 72 deaths, modest effects cannot be ruled out.
+
+**Public health meaning.** Tumour size and nodal spread, both markers of how advanced the cancer is at diagnosis, were the strongest prognostic factors in this cohort. This supports programmes that find breast cancer earlier, while tumours are small and node-negative, such as awareness and screening programmes.
+
+**Limitations.**
+
+- The small number of deaths limits power and precision.
+- 24–29% of patients had unknown grade, ER or PR, and these values may not be missing at random.
+- The reasons for censoring were not recorded, so non-informative censoring cannot be verified.
+- Treatment, stage and comorbidity were not available, so residual confounding is likely.
+- The source and period of the cohort are not described in the dataset, which limits generalisability.
+
+# Summary
+
+In this cohort of 1,207 breast cancer patients, five-year survival was 91.8%, and median survival was not reached. Larger tumour size and lymph node involvement at diagnosis independently increased the hazard of death: the adjusted HR was 3.3 for 2–5 cm against ≤ 2 cm, and 2.2 for node-positive patients. The model met the proportional hazards assumption and fitted acceptably. These findings support earlier detection, while tumours are small and node-negative, as a public health priority.
+
+**Word count (main text, excluding tables, figures, captions and code):** 945 words.
+
+# Supplementary analysis
+
+*Full working for every step. This section does not count toward the word limit.*
+
+## Data preparation
+
+The SPSS file was read with `haven`. Labelled variables were converted to factors with explicit levels, and the reference level is the first one listed. Missing values in tumour size category, histologic grade, ER and PR status were kept as a separate **"Unknown"** category so that all patients are retained. The SPSS "Unknown" codes (ER/PR = 2, grade = 4) do not occur in the file; these patients are stored as missing. The pathological size category "0 cm" has no patients and was dropped.
+
+```{r}
+#| label: read-check
+# Structure check: variable types and factor levels (no individual rows shown)
+tibble(variable = names(bc), class = map_chr(bc, \(x) class(x)[1]))
+
+bc |>
+  select(where(is.factor)) |>
+  map(\(x) table(x, useNA = "ifany"))
+
+table(status = bc$status)
+```
+
+## Exploratory analysis
+
+### Data checks
+
+```{r}
+#| label: data-checks
+# Missing values per variable ("Unknown" is a level, so not counted as missing)
+bc |>
+  summarise(across(everything(), \(x) sum(is.na(x)))) |>
+  pivot_longer(everything(), names_to = "variable", values_to = "n_missing")
+
+# Expected size category from the measured size (cm), to check data entry
+size_cat <- case_when(
+  bc$pathsize <= 2 ~ "≤ 2 cm",
+  bc$pathsize <= 5 ~ "2-5 cm",
+  bc$pathsize >  5 ~ "> 5 cm"
+)
+
+tibble(
+  check = c("time <= 0", "age < 18 or > 100", "duplicate id",
+            "ln_yesno = Yes but lnpos = 0", "ln_yesno = No but lnpos > 0",
+            "pathscat does not match pathsize"),
+  n = c(sum(bc$time <= 0), sum(bc$age < 18 | bc$age > 100),
+        sum(duplicated(bc$id)),
+        sum(bc$ln_yesno == "Yes" & bc$lnpos == 0),
+        sum(bc$ln_yesno == "No" & bc$lnpos > 0),
+        sum(!is.na(size_cat) & size_cat != as.character(bc$pathscat)))
+)
+```
+
+### Follow-up and events
+
+```{r}
+#| label: follow-up
+bc |>
+  summarise(patients = n(), deaths = sum(status), censored = sum(status == 0),
+            person_months = sum(time)) |>
+  mutate(pct_died = 100 * deaths / patients,
+         deaths_per_1000_person_months = 1000 * deaths / person_months)
+
+# Median follow-up by reverse Kaplan-Meier (censoring treated as the "event")
+survfit(Surv(time, status == 0) ~ 1, data = bc)
+```
+
+### Distributions
+
+```{r}
+#| label: fig-numeric
+#| fig-cap: "Distribution of age and follow-up time."
+#| fig-height: 5
+num_long <- bc |>
+  select(age, time) |>
+  pivot_longer(everything())
+
+ggplot(num_long, aes(value)) +
+  geom_histogram(bins = 30, fill = "steelblue", colour = "white") +
+  facet_wrap(~ name, scales = "free") +
+  labs(x = NULL, y = "Count") +
+  theme_minimal()
+
+ggplot(num_long, aes(x = name, y = value)) +
+  geom_boxplot(fill = "steelblue", alpha = 0.5) +
+  facet_wrap(~ name, scales = "free") +
+  labs(x = NULL, y = NULL) +
+  theme_minimal()
+```
+
+```{r}
+#| label: fig-categorical
+#| fig-cap: "Distribution of the categorical covariates."
+#| fig-height: 6
+bc |>
+  select(pathscat, ln_yesno, histgrad, er, pr) |>
+  pivot_longer(everything()) |>
+  ggplot(aes(value)) +
+  geom_bar(fill = "steelblue") +
+  facet_wrap(~ name, scales = "free") +
+  labs(x = NULL, y = "Count") +
+  theme_minimal()
+```
+
+### Descriptive table
+
+```{r}
+#| label: tbl-descriptive
+#| tbl-cap: "Characteristics of patients by vital status at last follow-up."
+bc |>
+  mutate(status = factor(status, levels = 0:1, labels = c("Censored", "Died"))) |>
+  select(status, age, pathscat, ln_yesno, histgrad, er, pr) |>
+  tbl_summary(
+    by = status,
+    label = list(age ~ "Age (years)", pathscat ~ "Tumour size",
+                 ln_yesno ~ "Lymph node involvement",
+                 histgrad ~ "Histologic grade", er ~ "ER status",
+                 pr ~ "PR status")
+  ) |>
+  add_overall() |>
+  add_p()
+```
+
+### Kaplan–Meier estimates: overall
+
+```{r}
+#| label: fig-km-overall
+#| fig-cap: "Kaplan–Meier estimate of overall survival with 95% CI and number at risk."
+km_all <- survfit2(Surv(time, status) ~ 1, data = bc)
+
+km_all |>
+  ggsurvfit() +
+  add_confidence_interval() +
+  add_risktable() +
+  scale_y_continuous(limits = c(0, 1)) +
+  labs(x = "Months since diagnosis", y = "Survival probability")
+```
+
+```{r}
+#| label: km-overall-estimates
+# Median survival (95% CI); NA means the median was not reached
+summary(km_all)$table
+
+# Survival probability at 1, 3 and 5 years
+km_times <- c(12, 36, 60)
+summary(km_all, times = km_times)[c("time", "n.risk", "n.event",
+                                    "surv", "lower", "upper")] |>
+  as_tibble()
+```
+
+### Kaplan–Meier estimates: by group
+
+```{r}
+#| label: km-groups
+km_vars <- c(pathscat = "Tumour size", ln_yesno = "Lymph node involvement",
+             histgrad = "Histologic grade", er = "ER status", pr = "PR status")
+
+km_fits <- imap(km_vars, \(lab, v) {
+  survfit2(as.formula(paste("Surv(time, status) ~", v)), data = bc)
+})
+```
+
+```{r}
+#| label: fig-km-groups
+#| fig-cap: "Kaplan–Meier survival curves by group, with number at risk and log-rank p-value."
+#| fig-height: 5.5
+iwalk(km_fits, \(fit, v) {
+  p <- fit |>
+    ggsurvfit() +
+    add_risktable(risktable_stats = "n.risk") +
+    add_pvalue(location = "annotation", caption = "Log-rank {p.value}") +
+    scale_y_continuous(limits = c(0, 1)) +
+    labs(title = km_vars[[v]], x = "Months since diagnosis",
+         y = "Survival probability")
+  print(p)
+})
+```
+
+```{r}
+#| label: km-group-estimates
+# Median survival (95% CI) by group
+map(km_fits, \(fit) summary(fit)$table[, c("records", "events", "median",
+                                           "0.95LCL", "0.95UCL")])
+
+# Survival probability at 1, 3 and 5 years by group
+imap(km_fits, \(fit, v) {
+  s <- summary(fit, times = km_times, extend = TRUE)
+  tibble(variable = v, group = s$strata, time = s$time, n_risk = s$n.risk,
+         surv = s$surv, lower = s$lower, upper = s$upper)
+}) |>
+  list_rbind()
+```
+
+### Comparing survival between groups
+
+```{r}
+#| label: tbl-logrank
+#| tbl-cap: "Log-rank and Peto–Peto (Wilcoxon) tests for equality of survival."
+names(km_vars) |>
+  map(\(v) {
+    f  <- as.formula(paste("Surv(time, status) ~", v))
+    lr <- survdiff(f, data = bc, rho = 0)   # log-rank
+    pp <- survdiff(f, data = bc, rho = 1)   # Peto-Peto (Wilcoxon-type)
+    df <- length(lr$n) - 1
+    tibble(variable = km_vars[[v]], df = df,
+           logrank_chisq = lr$chisq,
+           logrank_p     = pchisq(lr$chisq, df, lower.tail = FALSE),
+           peto_chisq    = pp$chisq,
+           peto_p        = pchisq(pp$chisq, df, lower.tail = FALSE))
+  }) |>
+  list_rbind() |>
+  mutate(across(c(logrank_chisq, peto_chisq), \(x) round(x, 2)),
+         across(c(logrank_p, peto_p), \(x) signif(x, 3)))
+```
+
+## Cox proportional hazards model building
+
+Covariates were chosen by purposeful selection (Hosmer, Lemeshow and May, 2008). All Cox models use the Efron method for ties, which is the `coxph()` default. Coefficients are shown on the log-hazard scale until model checking is finished.
+
+### Step 1: univariable Cox models
+
+```{r}
+#| label: tbl-univariable
+#| tbl-cap: "Univariable Cox regression (log hazard). Candidates for the multivariable model: p < 0.20."
+cox_vars <- c("age", "pathscat", "ln_yesno", "histgrad", "er", "pr")
+
+bc |>
+  select(time, status, all_of(cox_vars)) |>
+  tbl_uvregression(
+    method = coxph,
+    y = Surv(time, status),
+    exponentiate = FALSE,
+    label = list(age ~ "Age (years)", pathscat ~ "Tumour size",
+                 ln_yesno ~ "Lymph node involvement",
+                 histgrad ~ "Histologic grade", er ~ "ER status",
+                 pr ~ "PR status")
+  )
+```
+
+```{r}
+#| label: univariable-lr
+# Overall likelihood ratio p-value for each covariate (used for screening)
+cox_vars |>
+  map(\(v) coxph(as.formula(paste("Surv(time, status) ~", v)), data = bc) |>
+        glance() |>
+        transmute(variable = v, lr_chisq = round(statistic.log, 2),
+                  lr_p = signif(p.value.log, 3))) |>
+  list_rbind()
+```
+
+All six covariates have p < 0.20 and enter the initial multivariable model.
+
+### Steps 2–3: backward removal with a confounding check
+
+At each step the term with the largest likelihood ratio (LR) p-value is removed, and the coefficients that remain are compared before and after the removal. A change of 20% or more in a covariate kept in the final model would mark the removed variable as a confounder.
+
+```{r}
+#| label: selection
+pct_change <- function(m_before, m_after) {
+  b <- coef(m_before); a <- coef(m_after); k <- intersect(names(b), names(a))
+  round(100 * (a[k] - b[k]) / abs(b[k]), 1)
+}
+
+m_current <- coxph(Surv(time, status) ~ age + pathscat + ln_yesno +
+                     histgrad + er + pr, data = bc)
+m_initial <- m_current
+selection_log <- list()
+
+repeat {
+  d <- drop1(m_current, test = "Chisq")
+  p <- setNames(d$`Pr(>Chi)`[-1], rownames(d)[-1])
+  if (max(p) >= 0.05) {
+    term    <- names(which.max(p))
+    m_next  <- update(m_current, as.formula(paste(". ~ . -", term)))
+    changes <- pct_change(m_current, m_next)
+    selection_log[[length(selection_log) + 1]] <- tibble(
+      removed = term, lr_p = round(max(p), 3),
+      largest_change_pct = changes[which.max(abs(changes))],
+      in_coefficient = names(changes)[which.max(abs(changes))])
+    m_current <- m_next
+  } else break
+}
+
+list_rbind(selection_log)
+```
+
+```{r}
+#| label: selection-final-check
+# Change in the coefficients of the retained covariates: initial vs final model
+pct_change(m_initial, m_current)
+```
+
+Along the way, removing histologic grade changed the ER coefficient by 28%, and removing ER changed the PR coefficients by more than 50%. ER and PR were themselves removed later, so these changes do not affect the final model. For the covariates that were kept (tumour size and lymph nodes), no removal changed a coefficient by 20% or more.
+
+ER and PR status are closely related: almost all patients with unknown ER status also have unknown PR status, as the table below shows.
+
+```{r}
+#| label: er-pr-overlap
+table(ER = bc$er, PR = bc$pr)
+```
+
+### Step 4: adding back excluded covariates
+
+```{r}
+#| label: tbl-addback
+#| tbl-cap: "Adding each excluded covariate back to the main-effects model, one at a time."
+m_main <- m_current
+
+c("age", "histgrad", "er", "pr") |>
+  map(\(v) {
+    m_add <- update(m_main, as.formula(paste(". ~ . +", v)))
+    ch    <- pct_change(m_main, m_add)
+    tibble(added = v,
+           lr_p  = signif(anova(m_main, m_add)$`Pr(>|Chi|)`[2], 3),
+           largest_change_pct = ch[which.max(abs(ch))],
+           in_coefficient = names(ch)[which.max(abs(ch))])
+  }) |>
+  list_rbind()
+```
+
+No excluded covariate is significant (all LR p > 0.05) or changes a retained coefficient by 20% or more. The **main-effects model** therefore contains tumour size and lymph node involvement.
+
+```{r}
+#| label: main-model
+summary(m_main)
+
+# Events per coefficient (guide: at least 10)
+c(deaths = sum(bc$status), coefficients = length(coef(m_main)),
+  events_per_coefficient = sum(bc$status) / length(coef(m_main)))
+```
+
+### Step 6: interaction
+
+The one plausible interaction between the retained covariates, tumour size × lymph node involvement, was tested with the LR test. The interaction ER × PR could not be tested, because neither variable is in the main-effects model.
+
+```{r}
+#| label: interaction
+m_ia <- update(m_main, . ~ . + pathscat:ln_yesno)
+anova(m_main, m_ia)
+```
+
+The interaction is not significant, so the main-effects model is the **preliminary final model**. Age is not in the final model, but its scale (Step 5) is still checked in the Assumptions section. A non-linear effect of age could have been missed by a linear term.
+
+## Assumptions
+
+The Cox model makes no assumption about the distribution of survival time, because it is semiparametric. It does rely on the four assumptions checked below.
+
+### 1. Right censoring with a clear time origin and event
+
+Time zero is the date of diagnosis, the event is death, and all incomplete observations are right censored (see Objectives).
+
+### 2. Non-informative censoring
+
+This assumption cannot be tested from the data. The censoring pattern by group is inspected below.
+
+```{r}
+#| label: censoring-pattern
+map(c("pathscat", "ln_yesno"), \(v) {
+  bc |>
+    group_by(group = .data[[v]]) |>
+    summarise(n = n(), pct_censored = round(100 * mean(status == 0), 1),
+              median_time_months = round(median(time), 1)) |>
+    mutate(variable = v, .before = 1)
+}) |>
+  list_rbind()
+```
+
+Censoring is lower, and follow-up shorter, in the groups with more deaths (larger tumours, node-positive). This is expected, because deaths end follow-up early. Nothing in the data shows that patients left follow-up because they were deteriorating. However, the reasons for censoring are not recorded, so the assumption rests on the study design and is listed as a limitation.
+
+### 3. Linearity of the log hazard for age
+
+```{r}
+#| label: fig-martingale-age
+#| fig-cap: "Martingale residuals from the null Cox model against age, with a loess smooth."
+null_fit <- coxph(Surv(time, status) ~ 1, data = bc)
+
+tibble(age = bc$age, martingale = residuals(null_fit, type = "martingale")) |>
+  ggplot(aes(age, martingale)) +
+  geom_point(alpha = 0.2, size = 0.8) +
+  geom_smooth(method = "loess", formula = y ~ x, se = FALSE, colour = "steelblue") +
+  labs(x = "Age (years)", y = "Martingale residual") +
+  theme_minimal()
+```
+
+```{r}
+#| label: mfp-age
+mfp_fit <- mfp(Surv(time, status) ~ fp(age, df = 4) + pathscat + ln_yesno,
+               family = cox, data = bc)
+mfp_fit$fptable["age", ]   # power1 = 1 means linear
+mfp_fit$pvalues["age", ]   # p.null: any effect; p.lin: non-linear vs linear
+```
+
+The fractional polynomial search selects power 1 for age, which means linear. A non-linear term does not fit better than a linear one, and age has no significant effect after adjustment. No transformation is needed, and leaving age out of the final model is confirmed.
+
+### 4. Proportional hazards
+
+**Graphical check:** if hazards are proportional, the log-minus-log survival curves should be roughly parallel.
+
+```{r}
+#| label: fig-loglog
+#| fig-cap: "Log-minus-log survival plots for the covariates in the final model."
+#| fig-height: 4.5
+par(mfrow = c(1, 2))
+for (v in c("pathscat", "ln_yesno")) {
+  fit <- survfit(as.formula(paste("Surv(time, status) ~", v)), data = bc)
+  plot(fit, fun = "cloglog", col = 1:length(fit$strata), lty = 1,
+       xlab = "Months since diagnosis (log scale)", ylab = "log(-log S(t))",
+       main = km_vars[[v]])
+  legend("bottomright", legend = levels(bc[[v]]), col = 1:length(fit$strata),
+         lty = 1, bty = "n", cex = 0.8)
+}
+par(mfrow = c(1, 1))
+```
+
+**Test:** scaled Schoenfeld residuals with four transformations of time.
+
+```{r}
+#| label: tbl-zph
+#| tbl-cap: "Tests of the proportional hazards assumption (scaled Schoenfeld residuals): chi-square (p-value)."
+m_final <- m_main
+
+c("km", "rank", "identity", "log") |>
+  map(\(tr) {
+    z <- cox.zph(m_final, transform = tr)$table
+    tibble(term = rownames(z),
+           !!tr := sprintf("%.2f (%.3f)", z[, "chisq"], z[, "p"]))
+  }) |>
+  reduce(left_join, by = "term")
+```
+
+```{r}
+#| label: fig-schoenfeld
+#| fig-cap: "Scaled Schoenfeld residuals against Kaplan–Meier-transformed time. A flat smooth is consistent with proportional hazards."
+#| fig-height: 6
+zph_terms <- cox.zph(m_final, transform = "km", terms = FALSE)
+par(mfrow = c(2, 2))
+for (i in seq_len(ncol(zph_terms$y))) {
+  plot(zph_terms[i], resid = TRUE, se = TRUE, col = "steelblue", lwd = 2)
+  abline(h = coef(m_final)[i], lty = 3, col = "red")
+}
+par(mfrow = c(1, 1))
+```
+
+The GLOBAL test and every term are non-significant under all four transformations of time (all p > 0.25). The log-minus-log curves for lymph node status, and for tumour size ≤ 2 cm vs 2–5 cm, are roughly parallel. The curves for "> 5 cm" (2 deaths) and "Unknown" (6 deaths) cross the others, but they rest on very few events. The Schoenfeld smooths stay within their confidence bands. The smooth for "Unknown" tumour size rises late in follow-up, and the one for lymph nodes drifts slightly downward, but neither is significant. **The proportional hazards assumption is met.** The graphical evidence for the sparse tumour-size categories is weak.
+
+## Model assessment
+
+### Overall model
+
+```{r}
+#| label: overall-tests
+s_final <- summary(m_final)
+tibble(test = c("Likelihood ratio", "Wald", "Score (log-rank)"),
+       chisq = c(s_final$logtest["test"], s_final$waldtest["test"],
+                 s_final$sctest["test"]),
+       df = s_final$logtest["df"],
+       p = c(s_final$logtest["pvalue"], s_final$waldtest["pvalue"],
+             s_final$sctest["pvalue"])) |>
+  mutate(chisq = round(chisq, 2), p = signif(p, 3))
+
+# Concordance (discrimination)
+s_final$concordance
+
+glance(m_final)
+```
+
+### Residuals
+
+```{r}
+#| label: fig-residuals
+#| fig-cap: "Martingale and deviance residuals of the final model against the linear predictor."
+#| fig-height: 4
+resid_df <- augment(m_final, data = bc) |>
+  mutate(martingale = residuals(m_final, type = "martingale"),
+         deviance   = residuals(m_final, type = "deviance"),
+         status_f   = factor(status, 0:1, c("Censored", "Died")))
+
+resid_df |>
+  pivot_longer(c(martingale, deviance), names_to = "type", values_to = "residual") |>
+  ggplot(aes(.fitted, residual, colour = status_f)) +
+  geom_jitter(width = 0.03, alpha = 0.5, size = 0.9) +
+  geom_hline(yintercept = 0, linetype = 2) +
+  facet_wrap(~ type, scales = "free_y") +
+  labs(x = "Linear predictor", y = "Residual", colour = NULL) +
+  theme_minimal()
+
+# Patients with large deviance residuals (|d| > 2.5): deaths the model did not expect
+resid_df |> filter(abs(deviance) > 2.5) |> count(pathscat, ln_yesno, status)
+```
+
+### Influential observations
+
+For each patient, the squared scaled score residuals (`dfbetas`) were summed across the coefficients. This is the Cox analogue of Cook's distance. The declared cut-off is mean + 3 SD.
+
+```{r}
+#| label: fig-influence
+#| fig-cap: "Overall influence of each patient on the coefficient vector. The dashed line is the cut-off (mean + 3 SD)."
+#| fig-height: 4
+infl <- tibble(id = bc$id,
+               influence = rowSums(residuals(m_final, type = "dfbetas")^2))
+infl_cut <- mean(infl$influence) + 3 * sd(infl$influence)
+flagged  <- which(infl$influence > infl_cut)
+
+ggplot(infl, aes(seq_along(influence), influence)) +
+  geom_point(size = 0.8, colour = "grey40") +
+  geom_hline(yintercept = infl_cut, linetype = 2, colour = "red") +
+  labs(x = "Observation", y = "Sum of squared dfbetas") +
+  theme_minimal()
+
+c(cutoff = round(infl_cut, 4), n_flagged = length(flagged))
+
+# Covariate pattern of the flagged patients (no individual rows shown)
+bc[flagged, ] |> count(pathscat, ln_yesno, status)
+```
+
+```{r}
+#| label: tbl-influence-refit
+#| tbl-cap: "Final model with all patients and without the flagged influential patients (log hazard)."
+m_trim <- update(m_final, data = bc[-flagged, ])
+
+tibble(term = names(coef(m_final)),
+       beta_all = coef(m_final), beta_without = coef(m_trim)) |>
+  mutate(difference = beta_without - beta_all,
+         pct_change = 100 * difference / abs(beta_all),
+         across(where(is.numeric), \(x) round(x, 3)))
+```
+
+The flagged patients are mostly the deaths in the sparse "> 5 cm" and "Unknown" tumour-size groups. Removing them leaves no deaths in those groups, so their coefficients run off towards minus infinity, and `coxph()` warns that the coefficients may be infinite. The coefficients for 2–5 cm and lymph nodes barely move (< 2%). This is an artefact created by the deletion, not a better model. **All 1,207 patients are kept**, and the influential cases are documented here.
+
+### Overall goodness of fit
+
+**Grønnesby–Borgan test.** Patients are grouped by their risk score, the group indicators are added to the model, and the indicators are tested jointly with a score test. Both covariates are categorical, so the risk score takes only 8 distinct values. The deciles therefore collapse into 5 groups, and only 3 of the 4 group indicators can be estimated alongside the covariates.
+
+```{r}
+#| label: gronnesby-borgan
+lp     <- predict(m_final, type = "lp")
+breaks <- unique(quantile(lp, probs = seq(0, 1, length.out = 11)))
+risk_grp <- cut(lp, breaks = breaks, include.lowest = TRUE)
+table(risk_group = risk_grp, status = bc$status)
+
+# Keep only the group indicators that are not collinear with the covariates
+m_grp <- coxph(Surv(time, status) ~ pathscat + ln_yesno + risk_grp, data = bc)
+X     <- model.matrix(m_grp)[, !is.na(coef(m_grp))]
+n_add <- ncol(X) - length(coef(m_final))
+
+# Score test of the added indicators, evaluated at the final-model estimates
+m_score <- coxph(Surv(bc$time, bc$status) ~ X,
+                 init = c(coef(m_final), rep(0, n_add)),
+                 control = coxph.control(iter.max = 0))
+gb_stat <- unname(summary(m_score)$sctest["test"])
+c(score_chisq = round(gb_stat, 2), df = n_add,
+  p = signif(pchisq(gb_stat, n_add, lower.tail = FALSE), 3))
+```
+
+**Cox–Snell residuals.** If the model fits, the cumulative hazard of the Cox–Snell residuals follows the 45° line.
+
+```{r}
+#| label: fig-coxsnell
+#| fig-cap: "Cox–Snell residual plot. The dashed line is the 45-degree reference."
+#| fig-height: 4.5
+cox_snell <- bc$status - residuals(m_final, type = "martingale")
+cs_fit    <- survfit(Surv(cox_snell, bc$status) ~ 1)
+
+tibble(residual = cs_fit$time, cumhaz = cs_fit$cumhaz) |>
+  ggplot(aes(residual, cumhaz)) +
+  geom_step(colour = "steelblue") +
+  geom_abline(slope = 1, intercept = 0, linetype = 2) +
+  labs(x = "Cox–Snell residual", y = "Estimated cumulative hazard") +
+  theme_minimal()
+```
+
+The Grønnesby–Borgan test shows no evidence of lack of fit. The Cox–Snell curve follows the 45° line closely up to a cumulative hazard of about 0.3. It only drifts in the sparse upper tail, where few deaths remain. The large deviance residuals (|d| > 2.5) are all deaths. Most are in the lowest-risk group (≤ 2 cm, node-negative), which are deaths the model did not expect, given the good prognosis of that group.
+
+### Summary of the assessment
+
+| Aspect | Finding | Verdict |
+|---|---|---|
+| Overall model | LR, Wald and score tests all p < 0.001 | Model is informative |
+| Discrimination | Concordance 0.695 (SE 0.036) | Moderate |
+| Proportional hazards | GLOBAL p 0.53–0.78 across four time transforms | Met |
+| Scale of age | Fractional polynomials select linear; age not significant | Confirmed |
+| Influence | 9 patients flagged, all in "> 5 cm" or "Unknown" size | Documented, all retained |
+| Effect of deleting them | Sparse size coefficients go to −∞; others change < 2% | Deletion rejected |
+| Goodness of fit | Grønnesby–Borgan p = 0.38; Cox–Snell close to the 45° line | Acceptable |
