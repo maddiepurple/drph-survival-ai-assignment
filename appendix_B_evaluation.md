@@ -2,6 +2,15 @@
 
 *Draft prepared with the AI assistant; to be reviewed and edited by the group.*
 
+> **Lecturer's instructions (assignment brief, Section 5.3: Part C, Appendix B: Evaluation of the report)**
+>
+> Your group must design your own evaluation strategy. There is no single correct method; we will mark how rigorous, well-justified and well-applied it is. Include:
+>
+> 1. **Verification strategy:** how you checked that the AI's code, numbers and interpretation are correct. Examples you might consider (you are not limited to these): re-running code independently, cross-checking against a textbook or a second tool, hand-checking selected estimates, checking for hallucinated output or references, reviewing every statistical assumption.
+> 2. **Findings:** what errors, weaknesses or risky suggestions you found, and how you fixed them.
+> 3. **Self-assessment:** score your own report against the rubric in Section 7, with a short justification for each criterion.
+> 4. **Reflection (brief):** what AI did well, where human judgement was essential, and what you would do differently.
+
 ## 1. Verification strategy
 
 We used three simple checks. Each was applied to the AI's code, numbers and interpretation.
@@ -73,22 +82,24 @@ For every result we checked that:
 
 ## 3. Self-assessment against the rubric
 
-*Provisional; the group should agree the final values.*
+*Scored against the marking rubric in Section 7 of the assignment brief (criteria as worded by the lecturer). Provisional; the group should agree the final values.*
 
-| Component | Criterion | Max | Score | Justification |
+| Component | Criterion (lecturer's rubric) | Marks | Our score | Justification |
 |---|---|---|---|---|
-| Report | Objectives | 5 | 5 | Question, objectives, event, time origin and censoring defined |
-| | Analysis | 15 | 14 | KM, log-rank, Cox model building, PH and other assumptions checked |
-| | Results | 15 | 14 | All required tables and figures; numbers verified. Median not reached |
-| | Interpretation | 15 | 13 | HRs, p-values and CIs interpreted correctly; one causal word to revise |
-| | Summary | 5 | 4 | Consistent with the results |
-| | Writing and word limit | 5 | 4 | 945 words |
-| Appendix A | Environment, context, data protection | 5 | 5 | Complete |
-| | Prompts | 5 | 4 | Key prompts shown; transcript to be added |
-| | Workflow architecture | 10 | 9 | Diagram and single-skill design explained |
-| Appendix B | Evaluation | 15 | 13 | Code re-run, variables and selected results checked by hand, every p-value and its interpretation checked; real errors found and fixed |
-| Reproducibility | README, dictionary, synthetic data, renders | 5 | 4 | All present; member names still placeholders |
+| **Analytic report (60)** | Objectives: clear, answerable, outcome/time/censoring defined | 5 | 5 | Public health question, general and specific objectives, and a table defining the event (death), time origin (diagnosis) and right censoring |
+| | Analysis: appropriate KM, log-rank, Cox model building, PH assumption checked and handled | 15 | 14 | KM and log-rank for all covariates; purposeful selection with LR tests and an interaction test; PH checked with log-minus-log plots and Schoenfeld tests (4 time transforms), plus linearity of age, influence and goodness of fit |
+| | Results: correct, complete, well-presented tables and figures | 15 | 14 | Descriptive table, KM curves with number at risk, 5-year survival (95% CI), log-rank results, crude and adjusted HR table, PH table. All 27 quoted numbers verified. Median not reached, so no median (95% CI) |
+| | Interpretation: accurate HR/survival interpretation, public health meaning, limitations | 15 | 13 | HRs, p-values and CIs interpreted correctly (Check 3); public health meaning and five limitations given. One causal word ("increased") to revise |
+| | Summary: concise and consistent with results | 5 | 4 | Short and consistent with the results, apart from the wording above |
+| | Writing quality and adherence to the 1,000-word limit | 5 | 4 | 945 words (stated in the report); dense in places |
+| **Appendix A: AI workflow (20)** | Project environment and context clearly described; data protection addressed | 5 | 5 | AI tool and model, interface, R/Quarto setup, packages and file layout described; context given to the AI listed; real data kept local and excluded from GitHub, synthetic data provided |
+| | Prompts: purposeful, well-structured, iteration shown | 5 | 4 | Prompting strategy and 5 key prompts shown, with iteration (skill revised after checking the course notes). Full transcript still to be added |
+| | Workflow architecture: coherent design, diagram, justified use of agents/skills/tools | 10 | 9 | Workflow diagram, and the single RREAAAPP skill with a human check after each step is justified; subagent and tool use explained |
+| **Appendix B: Evaluation (15)** | Rigour and originality of verification strategy; errors found and fixed; honest self-assessment and reflection | 15 | 13 | Code re-run, variables and selected results checked by hand, and every p-value and its interpretation checked; 8 real problems found and fixed or noted; honest scores and reflection |
+| **Reproducibility (5)** | README with all member names; data dictionary; synthetic data; code renders without error | 5 | 4 | Data dictionary, synthetic data and error-free render all present. README member names still placeholders |
 | **Total** | | **100** | **89** | |
+
+**Overall level (performance descriptors, Section 7.0.1):** *Excellent (80–100%):* "Correct and complete analysis; assumptions rigorously checked; insightful interpretation; transparent, well-designed AI workflow; evaluation strategy is systematic and catches real issues." Our provisional score of 89 falls in this band.
 
 ## 4. Reflection
 
