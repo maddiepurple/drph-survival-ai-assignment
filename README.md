@@ -32,6 +32,8 @@ Every variable is described in [`data_dictionary.md`](data_dictionary.md).
 | `data/synthetic_breast_cancer.sav` | Synthetic data with the same structure as the real file |
 | `R/make_synthetic_data.R` | Script that generates the synthetic data |
 | `.claude/skills/cox-survival/SKILL.md` | Claude Code skill that directed the AI workflow (RREAAAPP steps) |
+| `appendix_A_ai_workflow.md` | Appendix A: project environment, context, prompts, workflow diagram |
+| `appendix_B_evaluation.md` | Appendix B: verification strategy, findings, self-assessment, reflection |
 
 ## How to reproduce
 
